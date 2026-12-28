@@ -6,6 +6,8 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.provider.DocumentsContract
 import android.view.WindowManager
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.toArgb
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
@@ -14,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.kody.ui.App
+import app.kody.ui.Looks
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import kotlin.concurrent.thread
@@ -39,8 +42,15 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (!BuildConfig.DEBUG) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         state = AppState(Vault(this))
+        Looks.load(this)
         if (savedInstanceState == null) handleLink(intent)
         setContent {
+            // The system bars are outside Compose, so they follow the look by hand.
+            val backdrop = Looks.current.backdrop.toArgb()
+            SideEffect {
+                window.statusBarColor = backdrop
+                window.navigationBarColor = backdrop
+            }
             App(
                 state = state,
                 backupTarget = backupTarget,

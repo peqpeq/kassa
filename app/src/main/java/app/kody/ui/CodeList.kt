@@ -46,6 +46,7 @@ fun CodeList(state: AppState, onScan: () -> Unit, onExport: () -> Unit, onImport
     var search by remember { mutableStateOf("") }
     var menu by remember { mutableStateOf(false) }
     var adding by remember { mutableStateOf(false) }
+    var choosing by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<Account?>(null) }
     val context = LocalContext.current
 
@@ -100,6 +101,14 @@ fun CodeList(state: AppState, onScan: () -> Unit, onExport: () -> Unit, onImport
         MenuLine("Ввести ключъ вручную") { menu = false; adding = true }
         MenuLine("Сохранить бэкапъ") { menu = false; onExport() }
         MenuLine("Возстановить изъ бэкапа") { menu = false; onImport() }
+        MenuLine("Выбрать убранство") { menu = false; choosing = true }
+    }
+
+    if (choosing) Blank("УБРАНСТВО", { choosing = false }) {
+        Look.entries.forEach { look ->
+            val mark = if (look == Looks.current) "◆ " else ""
+            MenuLine(mark + look.title) { Looks.choose(context, look); choosing = false }
+        }
     }
 
     if (adding) ManualDialog(state) { adding = false }
