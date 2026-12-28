@@ -52,5 +52,5 @@ fun KodyTheme(content: @Composable () -> Unit) {
 
 @Composable
 fun Title(size: TextUnit) {
-    Text("ТАЛОН", fontSize = size, fontWeight = FontWeight.Black, letterSpacing = size / 6, color = Chalk)
+    Text("ТАЛОН", fontFamily = Typewriter, fontSize = size, letterSpacing = size / 6, color = Chalk)
 }
