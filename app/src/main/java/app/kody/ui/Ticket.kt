@@ -1,5 +1,6 @@
 package app.kody.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -9,8 +10,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,83 +23,40 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.PathOperation
-import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.ui.text.font.FontWeight
 import app.kody.Account
+import app.kody.Totp
 
-private val Newsprint = Color(0xFFEFECE4)
-private val Print = Color(0xFF2B2A28)
-private val Urgent = Color(0xFFB3201B)
+private val StubWidth = 40.dp
 
-private val Inks = listOf(
-    Color(0xFF2E5E0E),
-    Color(0xFF0C447C),
-    Color(0xFF8A2449),
-    Color(0xFF8A3A06),
-    Color(0xFF473A9C),
-    Color(0xFF07604B),
-)
-
-/** Width of the tear-off stub left of the perforation. */
-private val StubWidth = 42.dp
-
-/** Paper with punched top and bottom edges and a notch at each end of the tear line. */
-private object TicketShape : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
-        with(density) {
-            val paper = Path().apply { addRect(Rect(Offset.Zero, size)) }
-            val holes = Path()
-            val radius = 3.dp.toPx()
-            val count = (size.width / (12.dp.toPx())).toInt()
-            val step = size.width / count
-            for (i in 0 until count) {
-                val x = step * i + step / 2
-                holes.addOval(Rect(Offset(x, 0f), radius))
-                holes.addOval(Rect(Offset(x, size.height), radius))
-            }
-            val tear = StubWidth.toPx()
-            holes.addOval(Rect(Offset(tear, 0f), 8.dp.toPx()))
-            holes.addOval(Rect(Offset(tear, size.height), 8.dp.toPx()))
-            Outline.Generic(Path.combine(PathOperation.Difference, paper, holes))
-        }
-}
-
+/** [now] is in milliseconds, so that the ring moves smoothly. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun Ticket(account: Account, code: String, left: Long, onClick: () -> Unit, onLongClick: () -> Unit) {
-    // Color and number follow the account, so a ticket keeps them when the list changes.
-    val hash = (account.issuer + account.name).hashCode()
-    val ink = Inks[Math.floorMod(hash, Inks.size)]
+fun Ticket(account: Account, now: Long, onClick: (String) -> Unit, onLongClick: () -> Unit) {
+    val seconds = now / 1000
+    val code = Totp.code(account, seconds)
+    val left = account.period - seconds % account.period
     val urgent = left <= 5
     val title = account.issuer.ifEmpty { account.name }
+    val number = "№ %06d".format(Math.floorMod((account.issuer + account.name).hashCode(), 1_000_000))
+
     Box(
         Modifier
             .fillMaxWidth()
-            .clip(TicketShape)
-            .background(Newsprint)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .clip(RoundedCornerShape(3.dp))
+            .background(Paper)
+            .combinedClickable(onClick = { onClick(code) }, onLongClick = onLongClick)
             .drawBehind {
-                drawRect(ink, size = Size(7.dp.toPx(), size.height))
-                val tear = StubWidth.toPx()
                 drawLine(
-                    Print.copy(alpha = 0.5f),
-                    Offset(tear, 14.dp.toPx()),
-                    Offset(tear, size.height - 14.dp.toPx()),
+                    Ink.copy(alpha = 0.6f),
+                    Offset(StubWidth.toPx(), 6.dp.toPx()),
+                    Offset(StubWidth.toPx(), size.height - 6.dp.toPx()),
                     strokeWidth = 1.5.dp.toPx(),
                     pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())),
                 )
@@ -105,46 +65,42 @@ fun Ticket(account: Account, code: String, left: Long, onClick: () -> Unit, onLo
         Box(Modifier.matchParentSize()) {
             // The number is wider than the stub until it is turned on its side.
             Text(
-                "№ %06d".format(Math.floorMod(hash, 1_000_000)),
-                fontFamily = Press,
-                fontSize = 13.sp,
-                color = Print,
+                number,
+                style = press(13.sp),
                 softWrap = false,
                 modifier = Modifier
                     .align(Alignment.CenterStart)
-                    .padding(start = 7.dp)
-                    .width(StubWidth - 7.dp)
+                    .width(StubWidth)
                     .wrapContentWidth(unbounded = true)
                     .rotate(-90f),
             )
         }
-        Column(Modifier.padding(start = StubWidth + 14.dp, end = 14.dp, top = 12.dp, bottom = 12.dp)) {
-            DoubleRule()
+        Column(
+            Modifier
+                .padding(start = StubWidth + 5.dp, top = 5.dp, end = 5.dp, bottom = 5.dp)
+                .border(1.dp, Ink)
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+        ) {
             Text(
                 title.uppercase(),
-                fontFamily = Press,
-                fontWeight = FontWeight.Bold,
-                fontSize = 17.sp,
+                style = press(17.sp, bold = true),
                 letterSpacing = 4.sp,
-                color = Print,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                modifier = Modifier.fillMaxWidth(),
             )
-            DoubleRule()
+            Ornament()
             Text(
                 code.chunked((code.length + 1) / 2).joinToString(" "),
                 fontFamily = Digits,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 2.sp,
-                // Eight-digit codes need a smaller face to stay on one line.
                 fontSize = if (code.length > 6) 36.sp else 44.sp,
-                color = if (urgent) Urgent else Print,
+                letterSpacing = 2.sp,
+                color = if (urgent) Seal else Ink,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
                 softWrap = false,
-                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                modifier = Modifier.fillMaxWidth(),
             )
             Row(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -153,34 +109,42 @@ fun Ticket(account: Account, code: String, left: Long, onClick: () -> Unit, onLo
             ) {
                 Text(
                     if (account.issuer.isEmpty()) "" else account.name,
-                    fontFamily = Press,
-                    fontSize = 13.sp,
-                    color = Print,
+                    style = press(14.sp),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                val stamp = if (urgent) Urgent else ink
-                Box(
-                    Modifier
-                        .rotate(-7f)
-                        .border(2.dp, stamp, RoundedCornerShape(5.dp))
-                        .padding(horizontal = 8.dp, vertical = 1.dp),
-                ) {
-                    Text("$left сек", fontFamily = Press, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = stamp)
-                }
+                Clock(account.period, now, left)
             }
         }
     }
 }
 
+/** Seconds left inside a ring that empties, and is drawn anew for every code. */
 @Composable
-private fun DoubleRule(modifier: Modifier = Modifier) {
-    Box(
-        modifier.fillMaxWidth().height(4.dp).drawBehind {
-            val line = 1.dp.toPx()
-            drawRect(Print, size = Size(size.width, line))
-            drawRect(Print, topLeft = Offset(0f, size.height - line), size = Size(size.width, line))
-        },
-    )
+private fun Clock(period: Int, now: Long, left: Long) {
+    val length = period * 1000L
+    val passed = now % length
+    // A new ring is swept in during the first moments of a period.
+    val drawn = (passed / REDRAW_MS).coerceAtMost(1f)
+    val remaining = 1f - passed.toFloat() / length
+    val color = if (left <= 5) Seal else Ink
+    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(42.dp)) {
+        Canvas(Modifier.size(42.dp)) {
+            val width = 3.dp.toPx()
+            drawCircle(color.copy(alpha = 0.18f), radius = (size.minDimension - width) / 2, style = Stroke(width))
+            drawArc(
+                color,
+                startAngle = -90f,
+                sweepAngle = 360f * remaining * drawn,
+                useCenter = false,
+                topLeft = Offset(width / 2, width / 2),
+                size = androidx.compose.ui.geometry.Size(size.width - width, size.height - width),
+                style = Stroke(width, cap = StrokeCap.Round),
+            )
+        }
+        Text("$left", style = press(15.sp, color, bold = true))
+    }
 }
+
+private const val REDRAW_MS = 450f

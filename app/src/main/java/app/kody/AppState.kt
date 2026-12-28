@@ -36,6 +36,6 @@ class AppState(private val vault: Vault) {
     fun offer(text: String) {
         runCatching { OtpUri.parse(text) }
             .onSuccess { pending = it }
-            .onFailure { message = "Это не код для аутентификатора" }
+            .onFailure { message = "Это не кодъ для аутентификатора" }
     }
 }

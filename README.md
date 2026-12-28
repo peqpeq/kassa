@@ -1,4 +1,4 @@
-# Talon
+# Kassa
 
 Offline TOTP authenticator for Android 11+. No accounts, ads or internet permission.
 

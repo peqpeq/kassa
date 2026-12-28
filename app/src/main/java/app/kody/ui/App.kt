@@ -4,7 +4,7 @@ import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,15 +25,23 @@ fun App(
     onPassword: (String) -> Unit,
     onCancelBackup: () -> Unit,
 ) {
-    KodyTheme {
+    KassaTheme {
         Surface(Modifier.fillMaxSize()) {
             if (state.locked) {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(32.dp, Alignment.CenterVertically),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Title(44.sp)
-                    Button(onClick = onUnlock) { Text("Разблокировать") }
+                Column(verticalArrangement = Arrangement.Center, modifier = Modifier.padding(28.dp)) {
+                    Sheet {
+                        Text("КАССА", style = press(20.sp, bold = true), letterSpacing = 8.sp)
+                        Ornament(modifier = Modifier.padding(vertical = 6.dp))
+                        Text(
+                            "ВХОДЪ",
+                            style = press(46.sp, bold = true),
+                            letterSpacing = 8.sp,
+                            modifier = Modifier.align(Alignment.CenterHorizontally),
+                        )
+                        Text("на одно лицо", style = press(16.sp))
+                        Ornament(modifier = Modifier.padding(vertical = 10.dp))
+                        Stamp("приложите палецъ", onClick = onUnlock)
+                    }
                 }
             } else {
                 CodeList(state, onScan, onExport, onImport)

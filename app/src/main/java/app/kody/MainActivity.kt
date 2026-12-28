@@ -46,7 +46,7 @@ class MainActivity : ComponentActivity() {
                 backupTarget = backupTarget,
                 onUnlock = ::unlock,
                 onScan = ::scan,
-                onExport = { exporter.launch("talon-backup.bin") },
+                onExport = { exporter.launch("kassa-backup.bin") },
                 onImport = { importer.launch(arrayOf("*/*")) },
                 onPassword = ::runBackup,
                 onCancelBackup = ::cancelBackup,
@@ -85,7 +85,7 @@ class MainActivity : ComponentActivity() {
         scanner.launch(
             ScanOptions()
                 .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-                .setPrompt("Наведите камеру на QR-код")
+                .setPrompt("Наведите камеру на QR-кодъ")
                 .setBeepEnabled(false)
                 .setOrientationLocked(false),
         )
@@ -121,13 +121,13 @@ class MainActivity : ComponentActivity() {
             runOnUiThread {
                 result
                     .onSuccess { restored ->
-                        state.message = if (restored == null) "Бэкап сохранён" else null
+                        state.message = if (restored == null) "Бэкапъ сохраненъ" else null
                         restored?.let { state.pending = Import(it, 0) }
                     }
                     .onFailure {
                         if (export) discard(uri)
                         state.message =
-                            if (export) "Не удалось сохранить бэкап" else "Неверный пароль или это не бэкап"
+                            if (export) "Не удалось сохранить бэкапъ" else "Невѣрный пароль или это не бэкапъ"
                     }
             }
         }

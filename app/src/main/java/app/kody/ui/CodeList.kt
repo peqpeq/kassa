@@ -6,21 +6,22 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.os.PersistableBundle
 import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,25 +29,17 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.kody.Account
 import app.kody.AppState
-import app.kody.Totp
 import kotlinx.coroutines.delay
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CodeList(state: AppState, onScan: () -> Unit, onExport: () -> Unit, onImport: () -> Unit) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -59,87 +52,94 @@ fun CodeList(state: AppState, onScan: () -> Unit, onExport: () -> Unit, onImport
     LaunchedEffect(Unit) {
         while (true) {
             now = System.currentTimeMillis()
-            delay(500)
+            delay(50)
         }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Title(24.sp) },
-                actions = {
-                    Box {
-                        OutlinedButton(
-                            onClick = { menu = true },
-                            shape = MaterialTheme.shapes.small,
-                            modifier = Modifier.padding(end = 16.dp),
-                        ) { Text("Ещё", color = Chalk) }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            fun close(action: () -> Unit) = { menu = false; action() }
-                            DropdownMenuItem({ Text("Ввести ключ вручную") }, close { adding = true })
-                            DropdownMenuItem({ Text("Сохранить бэкап") }, close(onExport))
-                            DropdownMenuItem({ Text("Восстановить из бэкапа") }, close(onImport))
-                        }
-                    }
-                },
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp)) {
+        Box(Modifier.fillMaxWidth().padding(top = 10.dp)) {
+            Text(
+                "КАССА",
+                style = press(28.sp, Gold, bold = true),
+                letterSpacing = 8.sp,
+                modifier = Modifier.align(Alignment.Center),
             )
-        },
-        bottomBar = {
-            if (!state.broken) Button(
-                onClick = onScan,
-                shape = MaterialTheme.shapes.medium,
-                modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp).height(54.dp),
-            ) { Text("Сканировать QR", style = MaterialTheme.typography.titleMedium) }
-        },
-    ) { padding ->
+            Text(
+                "Еще",
+                style = press(16.sp, Gold),
+                modifier = Modifier.align(Alignment.CenterEnd).clickable { menu = true }.padding(8.dp),
+            )
+        }
+        Ornament(Gold, Modifier.padding(vertical = 8.dp))
+
         val shown = state.accounts.filter {
             it.issuer.contains(search, true) || it.name.contains(search, true)
         }
         LazyColumn(
-            modifier = Modifier.padding(padding).fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (state.broken) item {
-                Text("Не удалось прочитать хранилище. Файл не изменён.", color = Warning)
+                Notice("Не удалось прочитать хранилище. Файлъ не измѣненъ.")
             } else if (state.accounts.isEmpty()) item {
-                Text("Пока пусто. Отсканируйте QR-код.", color = Muted)
+                Notice("Билетовъ пока нѣтъ.\nОтсканируйте QR-кодъ.")
             }
             if (state.accounts.size > 5) item {
-                OutlinedTextField(
-                    value = search,
-                    onValueChange = { search = it },
-                    placeholder = { Text("Поиск") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                Line(search, { search = it }, "Поискъ", color = Paper)
             }
             items(shown) { account ->
-                val seconds = now / 1000
-                val code = Totp.code(account, seconds)
-                Ticket(
-                    account,
-                    code,
-                    left = account.period - seconds % account.period,
-                    onClick = { copy(context, code) },
-                    onLongClick = { removing = account },
-                )
+                Ticket(account, now, onClick = { copy(context, it) }, onLongClick = { removing = account })
             }
         }
+
+        if (!state.broken) GoldButton("Сканировать QR", onScan)
+    }
+
+    if (menu) Blank("КАССА", { menu = false }) {
+        MenuLine("Ввести ключъ вручную") { menu = false; adding = true }
+        MenuLine("Сохранить бэкапъ") { menu = false; onExport() }
+        MenuLine("Возстановить изъ бэкапа") { menu = false; onImport() }
     }
 
     if (adding) ManualDialog(state) { adding = false }
 
     removing?.let { account ->
-        AlertDialog(
-            onDismissRequest = { removing = null },
-            title = { Text("Удалить ${account.issuer.ifEmpty { account.name }}?") },
-            text = { Text("Сначала отключите 2FA на сайте или убедитесь, что есть другой способ входа.") },
-            confirmButton = {
-                TextButton(onClick = { state.remove(account); removing = null }) { Text("Удалить") }
-            },
-            dismissButton = { TextButton(onClick = { removing = null }) { Text("Отмена") } },
-        )
+        RemoveDialog(account, onRemove = { state.remove(account); removing = null }, onCancel = { removing = null })
+    }
+}
+
+@Composable
+private fun Notice(text: String) {
+    Text(text, style = press(17.sp, Paper), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(24.dp))
+}
+
+@Composable
+private fun MenuLine(text: String, onClick: () -> Unit) {
+    Text(
+        text,
+        style = press(18.sp),
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 14.dp),
+    )
+}
+
+@Composable
+private fun GoldButton(text: String, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(3.dp)
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 12.dp)
+            .border(1.dp, Gold, shape)
+            .padding(3.dp)
+            .clip(shape)
+            .background(Gold)
+            .clickable(onClick = onClick)
+            .padding(vertical = 13.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, style = press(18.sp, Ink, bold = true))
     }
 }
 
