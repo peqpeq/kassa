@@ -41,7 +41,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (!BuildConfig.DEBUG) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        state = AppState(Vault(this))
+        state = AppState(Vault(this), getSharedPreferences("vault", MODE_PRIVATE))
         Looks.load(this)
         if (savedInstanceState == null) handleLink(intent)
         setContent {
@@ -131,6 +131,7 @@ class MainActivity : ComponentActivity() {
             runOnUiThread {
                 result
                     .onSuccess { restored ->
+                        if (restored == null) state.backedUp()
                         state.message = if (restored == null) "Бэкапъ сохраненъ" else null
                         restored?.let { state.pending = Import(it, 0) }
                     }

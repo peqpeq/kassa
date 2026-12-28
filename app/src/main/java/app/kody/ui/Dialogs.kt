@@ -47,7 +47,9 @@ fun Dialogs(
 ) {
     state.pending?.let { pending ->
         Blank("ДОБАВИТЬ: ${pending.accounts.size}?", { state.pending = null }) {
-            pending.accounts.forEach { Body("${it.issuer} ${it.name}") }
+            pending.accounts.forEach { account ->
+                Body(listOf(account.issuer, account.name).filter { it.isNotEmpty() }.joinToString(" · "))
+            }
             if (pending.skipped > 0) Body("Не поддерживаются и пропущены: ${pending.skipped}")
             Answers {
                 Stamp("отмѣна") { state.pending = null }
@@ -99,6 +101,23 @@ fun ManualDialog(state: AppState, onClose: () -> Unit) {
         Answers {
             Stamp("отмѣна", onClick = onClose)
             Stamp("выдать", Green, enabled = valid) { state.add(listOf(account)); onClose() }
+        }
+    }
+}
+
+@Composable
+fun EditDialog(account: Account, state: AppState, onClose: () -> Unit) {
+    var issuer by remember { mutableStateOf(account.issuer) }
+    var name by remember { mutableStateOf(account.name) }
+    Blank("ПОПРАВКА", onClose) {
+        Line(issuer, { issuer = it }, "Сервисъ")
+        Line(name, { name = it }, "Аккаунтъ")
+        Answers {
+            Stamp("отмѣна", onClick = onClose)
+            Stamp("исправить", Green, enabled = issuer.isNotBlank() || name.isNotBlank()) {
+                state.replace(account, account.copy(issuer = issuer.trim(), name = name.trim()))
+                onClose()
+            }
         }
     }
 }

@@ -1,11 +1,8 @@
 package app.kody.ui
 
-import android.content.ClipData
-import android.content.ClipDescription
-import android.content.ClipboardManager
-import android.content.Context
-import android.os.PersistableBundle
-import android.widget.Toast
+import android.view.HapticFeedbackConstants
+import androidx.compose.ui.platform.LocalView
+import app.kody.Clipboard
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -47,6 +44,11 @@ fun CodeList(state: AppState, onScan: () -> Unit, onExport: () -> Unit, onImport
     var menu by remember { mutableStateOf(false) }
     var adding by remember { mutableStateOf(false) }
     var choosing by remember { mutableStateOf(false) }
+    var actions by remember { mutableStateOf<Account?>(null) }
+    var editing by remember { mutableStateOf<Account?>(null) }
+    var tearing by remember { mutableStateOf<Account?>(null) }
+    var punched by remember { mutableStateOf<Pair<Account, Long>?>(null) }
+    val view = LocalView.current
     var removing by remember { mutableStateOf<Account?>(null) }
     val context = LocalContext.current
 
@@ -89,8 +91,26 @@ fun CodeList(state: AppState, onScan: () -> Unit, onExport: () -> Unit, onImport
             if (state.accounts.size > 5) item {
                 Line(search, { search = it }, "Поискъ", color = Paper)
             }
-            items(shown) { account ->
-                Ticket(account, now, onClick = { copy(context, it) }, onLongClick = { removing = account })
+            if (!state.broken && state.backupStale && state.accounts.isNotEmpty()) item {
+                Reminder(onExport)
+            }
+            items(shown, key = { it.toString() }) { account ->
+                Ticket(
+                    account,
+                    now,
+                    punched = punched?.let { it.first == account && now < it.second } == true,
+                    torn = tearing == account,
+                    onTorn = { state.remove(account); tearing = null },
+                    onClick = { code ->
+                        Clipboard.copy(context, code)
+                        view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                        punched = account to now + Clipboard.LIFETIME_MS
+                    },
+                    onLongClick = {
+                        view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                        actions = account
+                    },
+                )
             }
         }
 
@@ -113,9 +133,48 @@ fun CodeList(state: AppState, onScan: () -> Unit, onExport: () -> Unit, onImport
 
     if (adding) ManualDialog(state) { adding = false }
 
-    removing?.let { account ->
-        RemoveDialog(account, onRemove = { state.remove(account); removing = null }, onCancel = { removing = null })
+    actions?.let { account ->
+        val index = state.accounts.indexOf(account)
+        Blank(account.issuer.ifEmpty { account.name }.uppercase(), { actions = null }) {
+            MenuLine("Исправить надпись") { actions = null; editing = account }
+            if (index > 0) {
+                MenuLine("Въ самый верхъ") { state.move(account, 0); actions = null }
+                MenuLine("Выше") { state.move(account, index - 1); actions = null }
+            }
+            if (index < state.accounts.lastIndex) {
+                MenuLine("Ниже") { state.move(account, index + 1); actions = null }
+            }
+            MenuLine("Погасить билетъ") { actions = null; removing = account }
+        }
     }
+
+    editing?.let { account -> EditDialog(account, state) { editing = null } }
+
+    removing?.let { account ->
+        RemoveDialog(
+            account,
+            onRemove = {
+                view.performHapticFeedback(HapticFeedbackConstants.REJECT)
+                tearing = account
+                removing = null
+            },
+            onCancel = { removing = null },
+        )
+    }
+}
+
+@Composable
+private fun Reminder(onExport: () -> Unit) {
+    Text(
+        "Не всѣ билеты сданы въ камеру храненія.\nСдѣлать бэкапъ",
+        style = press(15.sp, Gold),
+        textAlign = TextAlign.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, Gold, RoundedCornerShape(3.dp))
+            .clickable(onClick = onExport)
+            .padding(10.dp),
+    )
 }
 
 @Composable
@@ -150,14 +209,4 @@ private fun GoldButton(text: String, onClick: () -> Unit) {
     ) {
         Text(text, style = press(18.sp, Ink, bold = true))
     }
-}
-
-private fun copy(context: Context, code: String) {
-    val clip = ClipData.newPlainText("code", code)
-    // Keeps the code out of the clipboard preview on Android 13 and newer.
-    clip.description.extras = PersistableBundle().apply {
-        putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
-    }
-    context.getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
-    Toast.makeText(context, "Скопировано", Toast.LENGTH_SHORT).show()
 }

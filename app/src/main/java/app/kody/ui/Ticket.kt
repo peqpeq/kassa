@@ -30,6 +30,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
 import app.kody.Account
 import app.kody.Totp
 
@@ -38,7 +50,57 @@ private val StubWidth = 40.dp
 /** [now] is in milliseconds, so that the ring moves smoothly. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun Ticket(account: Account, now: Long, onClick: (String) -> Unit, onLongClick: () -> Unit) {
+fun Ticket(
+    account: Account,
+    now: Long,
+    punched: Boolean,
+    torn: Boolean,
+    onTorn: () -> Unit,
+    onClick: (String) -> Unit,
+    onLongClick: () -> Unit,
+) {
+    val tear = remember { Animatable(0f) }
+    LaunchedEffect(torn) {
+        if (torn) {
+            tear.animateTo(1f, tween(TEAR_MS, easing = FastOutLinearInEasing))
+            onTorn()
+        } else {
+            tear.snapTo(0f)
+        }
+    }
+    val hole by animateFloatAsState(
+        if (punched) 1f else 0f,
+        spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "punch",
+    )
+
+    Box {
+        if (tear.value == 0f) {
+            Face(account, now, hole, Modifier.combinedClickable(
+                onClick = { onClick(Totp.code(account, now / 1000)) },
+                onLongClick = onLongClick,
+            ))
+        } else {
+            // The ticket comes apart along the perforation and both pieces fall.
+            val t = tear.value
+            Face(account, now, hole, Modifier.graphicsLayer {
+                translationX = -60.dp.toPx() * t
+                translationY = 90.dp.toPx() * t * t
+                rotationZ = -14f * t
+                alpha = 1f - t
+            }.drawWithContent { clipRect(right = StubWidth.toPx()) { this@drawWithContent.drawContent() } })
+            Face(account, now, hole, Modifier.graphicsLayer {
+                translationX = 40.dp.toPx() * t
+                translationY = 140.dp.toPx() * t * t
+                rotationZ = 8f * t
+                alpha = 1f - t
+            }.drawWithContent { clipRect(left = StubWidth.toPx()) { this@drawWithContent.drawContent() } })
+        }
+    }
+}
+
+@Composable
+private fun Face(account: Account, now: Long, hole: Float, modifier: Modifier) {
     val seconds = now / 1000
     val code = Totp.code(account, seconds)
     val left = account.period - seconds % account.period
@@ -47,11 +109,18 @@ fun Ticket(account: Account, now: Long, onClick: (String) -> Unit, onLongClick: 
     val number = "№ %06d".format(Math.floorMod((account.issuer + account.name).hashCode(), 1_000_000))
 
     Box(
-        Modifier
+        modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(3.dp))
             .background(Paper)
-            .combinedClickable(onClick = { onClick(code) }, onLongClick = onLongClick)
+            .drawWithContent {
+                drawContent()
+                // The conductor's punch marks the ticket whose code is on the clipboard.
+                if (hole > 0f) {
+                    val center = Offset(size.width - 30.dp.toPx(), 26.dp.toPx())
+                    drawCircle(Backdrop, radius = 9.dp.toPx() * hole, center = center)
+                }
+            }
             .drawBehind {
                 drawLine(
                     Ink.copy(alpha = 0.6f),
@@ -148,3 +217,4 @@ private fun Clock(period: Int, now: Long, left: Long) {
 }
 
 private const val REDRAW_MS = 450f
+private const val TEAR_MS = 700

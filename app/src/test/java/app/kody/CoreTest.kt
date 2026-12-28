@@ -54,4 +54,12 @@ class CoreTest {
         assertArrayEquals("data".toByteArray(), Backup.open(sealed, "password"))
         assertThrows(Exception::class.java) { Backup.open(sealed, "wrong") }
     }
+
+    @Test
+    fun movesWithinBounds() {
+        val list = listOf("a", "b", "c")
+        assertEquals(listOf("c", "a", "b"), list.moved(2, 0))
+        assertEquals(listOf("b", "c", "a"), list.moved(0, 9))
+        assertEquals(list, list.moved(-1, 0))
+    }
 }

@@ -9,3 +9,12 @@ data class Account(
     val digits: Int = 6,
     val period: Int = 30,
 )
+
+/** A copy with the item at [from] moved to [to]; both are kept inside the list. */
+fun <T> List<T>.moved(from: Int, to: Int): List<T> {
+    if (from !in indices) return this
+    val result = toMutableList()
+    val item = result.removeAt(from)
+    result.add(to.coerceIn(0, result.size), item)
+    return result
+}
