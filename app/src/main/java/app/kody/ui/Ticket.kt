@@ -34,6 +34,9 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.ui.text.font.FontWeight
 import app.kody.Account
 
 private val Newsprint = Color(0xFFEFECE4)
@@ -49,8 +52,8 @@ private val Inks = listOf(
     Color(0xFF07604B),
 )
 
-/** Height of the tear-off strip above the perforation. */
-private val StubHeight = 34.dp
+/** Width of the tear-off stub left of the perforation. */
+private val StubWidth = 42.dp
 
 /** Paper with punched top and bottom edges and a notch at each end of the tear line. */
 private object TicketShape : Shape {
@@ -66,9 +69,9 @@ private object TicketShape : Shape {
                 holes.addOval(Rect(Offset(x, 0f), radius))
                 holes.addOval(Rect(Offset(x, size.height), radius))
             }
-            val tear = StubHeight.toPx()
-            holes.addOval(Rect(Offset(0f, tear), 8.dp.toPx()))
-            holes.addOval(Rect(Offset(size.width, tear), 8.dp.toPx()))
+            val tear = StubWidth.toPx()
+            holes.addOval(Rect(Offset(tear, 0f), 8.dp.toPx()))
+            holes.addOval(Rect(Offset(tear, size.height), 8.dp.toPx()))
             Outline.Generic(Path.combine(PathOperation.Difference, paper, holes))
         }
 }
@@ -81,79 +84,91 @@ fun Ticket(account: Account, code: String, left: Long, onClick: () -> Unit, onLo
     val ink = Inks[Math.floorMod(hash, Inks.size)]
     val urgent = left <= 5
     val title = account.issuer.ifEmpty { account.name }
-    Column(
-        modifier = Modifier
+    Box(
+        Modifier
             .fillMaxWidth()
             .clip(TicketShape)
             .background(Newsprint)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .drawBehind {
-                drawRect(ink, size = Size(8.dp.toPx(), size.height))
-                val tear = StubHeight.toPx()
+                drawRect(ink, size = Size(7.dp.toPx(), size.height))
+                val tear = StubWidth.toPx()
                 drawLine(
                     Print.copy(alpha = 0.5f),
-                    Offset(14.dp.toPx(), tear),
-                    Offset(size.width - 14.dp.toPx(), tear),
+                    Offset(tear, 14.dp.toPx()),
+                    Offset(tear, size.height - 14.dp.toPx()),
                     strokeWidth = 1.5.dp.toPx(),
                     pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())),
                 )
-            }
-            .padding(start = 22.dp, end = 16.dp, bottom = 14.dp),
+            },
     ) {
-        Row(
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().height(StubHeight),
-        ) {
-            Text("линия отрыва", fontFamily = Typewriter, fontSize = 11.sp, color = Print.copy(alpha = 0.55f))
-            Text("№ %06d".format(Math.floorMod(hash, 1_000_000)), fontFamily = Typewriter, fontSize = 12.sp, color = Print)
-        }
-        DoubleRule(Modifier.padding(top = 8.dp))
-        Text(
-            title.uppercase(),
-            fontFamily = Poster,
-            fontSize = 18.sp,
-            letterSpacing = 4.sp,
-            color = Print,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-        )
-        DoubleRule()
-        Text(
-            code.chunked((code.length + 1) / 2).joinToString(" "),
-            fontFamily = Typewriter,
-            // Eight-digit codes need a smaller face to stay on one line.
-            fontSize = if (code.length > 6) 34.sp else 42.sp,
-            color = if (urgent) Urgent else Print,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            softWrap = false,
-            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        )
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
+        Box(Modifier.matchParentSize()) {
+            // The number is wider than the stub until it is turned on its side.
             Text(
-                if (account.issuer.isEmpty()) "" else account.name,
-                fontFamily = Typewriter,
+                "№ %06d".format(Math.floorMod(hash, 1_000_000)),
+                fontFamily = Press,
                 fontSize = 13.sp,
                 color = Print,
+                softWrap = false,
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(start = 7.dp)
+                    .width(StubWidth - 7.dp)
+                    .wrapContentWidth(unbounded = true)
+                    .rotate(-90f),
+            )
+        }
+        Column(Modifier.padding(start = StubWidth + 14.dp, end = 14.dp, top = 12.dp, bottom = 12.dp)) {
+            DoubleRule()
+            Text(
+                title.uppercase(),
+                fontFamily = Press,
+                fontWeight = FontWeight.Bold,
+                fontSize = 17.sp,
+                letterSpacing = 4.sp,
+                color = Print,
+                textAlign = TextAlign.Center,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
             )
-            val stamp = if (urgent) Urgent else ink
-            Box(
-                Modifier
-                    .rotate(-7f)
-                    .border(2.dp, stamp, RoundedCornerShape(5.dp))
-                    .padding(horizontal = 8.dp, vertical = 1.dp),
+            DoubleRule()
+            Text(
+                code.chunked((code.length + 1) / 2).joinToString(" "),
+                fontFamily = Digits,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 2.sp,
+                // Eight-digit codes need a smaller face to stay on one line.
+                fontSize = if (code.length > 6) 36.sp else 44.sp,
+                color = if (urgent) Urgent else Print,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                Text("$left сек", fontFamily = Poster, fontSize = 15.sp, color = stamp)
+                Text(
+                    if (account.issuer.isEmpty()) "" else account.name,
+                    fontFamily = Press,
+                    fontSize = 13.sp,
+                    color = Print,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                val stamp = if (urgent) Urgent else ink
+                Box(
+                    Modifier
+                        .rotate(-7f)
+                        .border(2.dp, stamp, RoundedCornerShape(5.dp))
+                        .padding(horizontal = 8.dp, vertical = 1.dp),
+                ) {
+                    Text("$left сек", fontFamily = Press, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = stamp)
+                }
             }
         }
     }

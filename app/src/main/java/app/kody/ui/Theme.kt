@@ -39,7 +39,13 @@ fun KodyTheme(content: @Composable () -> Unit) {
             error = Warning,
         ),
         typography = base.copy(
-            titleLarge = base.titleLarge.copy(fontWeight = FontWeight.Black),
+            headlineSmall = base.headlineSmall.copy(fontFamily = Press, fontWeight = FontWeight.Bold),
+            titleLarge = base.titleLarge.copy(fontFamily = Press, fontWeight = FontWeight.Bold),
+            titleMedium = base.titleMedium.copy(fontFamily = Press, fontWeight = FontWeight.Bold),
+            bodyLarge = base.bodyLarge.copy(fontFamily = Press),
+            bodyMedium = base.bodyMedium.copy(fontFamily = Press),
+            bodySmall = base.bodySmall.copy(fontFamily = Press),
+            labelLarge = base.labelLarge.copy(fontFamily = Press, fontWeight = FontWeight.Bold),
         ),
         shapes = Shapes(
             small = RoundedCornerShape(10.dp),
@@ -52,5 +58,5 @@ fun KodyTheme(content: @Composable () -> Unit) {
 
 @Composable
 fun Title(size: TextUnit) {
-    Text("ТАЛОН", fontFamily = Typewriter, fontSize = size, letterSpacing = size / 6, color = Chalk)
+    Text("ТАЛОН", fontFamily = Press, fontWeight = FontWeight.Bold, fontSize = size, letterSpacing = size / 6, color = Chalk)
 }
