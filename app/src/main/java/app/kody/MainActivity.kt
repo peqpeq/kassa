@@ -46,7 +46,7 @@ class MainActivity : ComponentActivity() {
                 backupTarget = backupTarget,
                 onUnlock = ::unlock,
                 onScan = ::scan,
-                onExport = { exporter.launch("kody-backup.bin") },
+                onExport = { exporter.launch("talon-backup.bin") },
                 onImport = { importer.launch(arrayOf("*/*")) },
                 onPassword = ::runBackup,
                 onCancelBackup = ::cancelBackup,

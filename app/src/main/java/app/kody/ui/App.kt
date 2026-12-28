@@ -32,7 +32,7 @@ fun App(
                     verticalArrangement = Arrangement.spacedBy(32.dp, Alignment.CenterVertically),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Wordmark(56.sp)
+                    Title(44.sp)
                     Button(onClick = onUnlock) { Text("Разблокировать") }
                 }
             } else {

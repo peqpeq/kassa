@@ -6,11 +6,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.os.PersistableBundle
 import android.widget.Toast
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -32,25 +28,18 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import app.kody.Account
 import app.kody.AppState
@@ -65,6 +54,7 @@ fun CodeList(state: AppState, onScan: () -> Unit, onExport: () -> Unit, onImport
     var menu by remember { mutableStateOf(false) }
     var adding by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<Account?>(null) }
+    val context = LocalContext.current
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -76,15 +66,14 @@ fun CodeList(state: AppState, onScan: () -> Unit, onExport: () -> Unit, onImport
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Wordmark(28.sp) },
+                title = { Title(24.sp) },
                 actions = {
                     Box {
                         OutlinedButton(
                             onClick = { menu = true },
-                            border = CardBorder,
                             shape = MaterialTheme.shapes.small,
                             modifier = Modifier.padding(end = 16.dp),
-                        ) { Text("Ещё", color = Ink) }
+                        ) { Text("Ещё", color = Chalk) }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             fun close(action: () -> Unit) = { menu = false; action() }
                             DropdownMenuItem({ Text("Ввести ключ вручную") }, close { adding = true })
@@ -125,7 +114,17 @@ fun CodeList(state: AppState, onScan: () -> Unit, onExport: () -> Unit, onImport
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-            items(shown) { account -> CodeCard(account, now) { removing = account } }
+            items(shown) { account ->
+                val seconds = now / 1000
+                val code = Totp.code(account, seconds)
+                Ticket(
+                    account,
+                    code,
+                    left = account.period - seconds % account.period,
+                    onClick = { copy(context, code) },
+                    onLongClick = { removing = account },
+                )
+            }
         }
     }
 
@@ -140,63 +139,6 @@ fun CodeList(state: AppState, onScan: () -> Unit, onExport: () -> Unit, onImport
                 TextButton(onClick = { state.remove(account); removing = null }) { Text("Удалить") }
             },
             dismissButton = { TextButton(onClick = { removing = null }) { Text("Отмена") } },
-        )
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun CodeCard(account: Account, now: Long, onLongClick: () -> Unit) {
-    val context = LocalContext.current
-    val seconds = now / 1000
-    val code = Totp.code(account, seconds)
-    val left = account.period - seconds % account.period
-    val accent = if (left <= 5) Warning else Accent
-    val title = account.issuer.ifEmpty { account.name }
-    Column(
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(MaterialTheme.shapes.large)
-            .background(CardColor)
-            .border(CardBorder, MaterialTheme.shapes.large)
-            .combinedClickable(onClick = { copy(context, code) }, onLongClick = onLongClick)
-            .padding(16.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier.size(40.dp).background(AccentSoft, MaterialTheme.shapes.small),
-            ) {
-                Text(title.take(1).uppercase(), fontFamily = Display, fontWeight = FontWeight.Bold, color = Accent)
-            }
-            Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (account.issuer.isNotEmpty() && account.name.isNotEmpty()) Text(
-                    account.name,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Muted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Text("$left с", style = MaterialTheme.typography.bodySmall, color = if (left <= 5) Warning else Muted)
-        }
-        Text(
-            code.chunked((code.length + 1) / 2).joinToString(" "),
-            fontFamily = Display,
-            fontWeight = FontWeight.Medium,
-            fontSize = 40.sp,
-            letterSpacing = 2.sp,
-            color = if (left <= 5) Warning else Ink,
-        )
-        LinearProgressIndicator(
-            progress = { left.toFloat() / account.period },
-            color = accent,
-            trackColor = Outline,
-            gapSize = 0.dp,
-            drawStopIndicator = {},
-            modifier = Modifier.fillMaxWidth().height(4.dp).clip(CircleShape),
         )
     }
 }
