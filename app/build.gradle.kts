@@ -17,6 +17,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Installs next to the real app, with its own empty vault, for screenshots and tests.
+            applicationIdSuffix = ".demo"
+        }
         release {
             // Personal sideloaded build: signed with the local debug key, but not debuggable.
             signingConfig = signingConfigs.getByName("debug")
