@@ -16,6 +16,8 @@ enum class Look(val title: String, val backdrop: Color, val gold: Color, val pap
     EMERALD("Изумрудъ и золото", Color(0xFF0C2F28), Color(0xFFD9B45B), Color(0xFFF5EDDA), Color(0xFF1F2A22)),
     BORDEAUX("Бордо и золото", Color(0xFF4A0F1A), Color(0xFFD9B45B), Color(0xFFF3E9D2), Color(0xFF3A1F14)),
     STAMPED("Гербовая бумага", Color(0xFF1E1A17), Color(0xFFB8975A), Color(0xFFE8D9B5), Color(0xFF3B2A18)),
+    STATION("Ночной вокзалъ", Color(0xFF101A30), Color(0xFFF0B24A), Color(0xFFDCE4EE), Color(0xFF15233F)),
+    APOTHECARY("Аптекарская бумага", Color(0xFF3A2616), Color(0xFFCDA566), Color(0xFFF1F0E0), Color(0xFF27402E)),
 }
 
 /** The chosen look, remembered between launches. */
