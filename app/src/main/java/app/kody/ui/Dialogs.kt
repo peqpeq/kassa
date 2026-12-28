@@ -1,6 +1,5 @@
 package app.kody.ui
 
-import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,10 +18,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.kody.Account
 import app.kody.AppState
+import app.kody.BackupTarget
 import app.kody.Base32
 import app.kody.Totp
-
-private val Green = androidx.compose.ui.graphics.Color(0xFF27500A)
 
 @Composable
 private fun Answers(content: @Composable () -> Unit) {
@@ -41,29 +39,29 @@ private fun Body(text: String) {
 @Composable
 fun Dialogs(
     state: AppState,
-    backupTarget: Pair<Uri, Boolean>?,
+    backupTarget: BackupTarget?,
     onPassword: (String) -> Unit,
     onCancelBackup: () -> Unit,
 ) {
     state.pending?.let { pending ->
         Blank("ДОБАВИТЬ: ${pending.accounts.size}?", { state.pending = null }) {
             pending.accounts.forEach { account ->
-                Body(listOf(account.issuer, account.name).filter { it.isNotEmpty() }.joinToString(" · "))
+                Body(account.label)
             }
             if (pending.skipped > 0) Body("Не поддерживаются и пропущены: ${pending.skipped}")
             Answers {
                 Stamp("отмѣна") { state.pending = null }
-                Stamp("добавить", Green) { state.add(pending.accounts); state.pending = null }
+                Stamp("добавить", Approve) { state.add(pending.accounts); state.pending = null }
             }
         }
     }
 
-    backupTarget?.let { (_, export) -> PasswordDialog(export, onPassword, onCancelBackup) }
+    backupTarget?.let { PasswordDialog(it.export, onPassword, onCancelBackup) }
 
     state.message?.let {
         Blank("ИЗВѢЩЕНІЕ", { state.message = null }) {
             Body(it)
-            Stamp("принято", Green) { state.message = null }
+            Stamp("принято", Approve) { state.message = null }
         }
     }
 }
@@ -82,7 +80,7 @@ private fun PasswordDialog(export: Boolean, onPassword: (String) -> Unit, onCanc
         if (export) Line(repeated, { repeated = it }, "Еще разъ", transformation = PasswordVisualTransformation())
         Answers {
             Stamp("отмѣна", onClick = onCancel)
-            Stamp(if (export) "сдать" else "выдать", Green, enabled = valid) { onPassword(password) }
+            Stamp(if (export) "сдать" else "выдать", Approve, enabled = valid) { onPassword(password) }
         }
     }
 }
@@ -100,7 +98,7 @@ fun ManualDialog(state: AppState, onClose: () -> Unit) {
         Line(secret, { secret = it }, "Секретный ключъ")
         Answers {
             Stamp("отмѣна", onClick = onClose)
-            Stamp("выдать", Green, enabled = valid) { state.add(listOf(account)); onClose() }
+            Stamp("выдать", Approve, enabled = valid) { state.add(listOf(account)); onClose() }
         }
     }
 }
@@ -114,7 +112,7 @@ fun EditDialog(account: Account, state: AppState, onClose: () -> Unit) {
         Line(name, { name = it }, "Аккаунтъ")
         Answers {
             Stamp("отмѣна", onClick = onClose)
-            Stamp("исправить", Green, enabled = issuer.isNotBlank() || name.isNotBlank()) {
+            Stamp("исправить", Approve, enabled = issuer.isNotBlank() || name.isNotBlank()) {
                 state.replace(account, account.copy(issuer = issuer.trim(), name = name.trim()))
                 onClose()
             }
@@ -125,7 +123,7 @@ fun EditDialog(account: Account, state: AppState, onClose: () -> Unit) {
 @Composable
 fun RemoveDialog(account: Account, onRemove: () -> Unit, onCancel: () -> Unit) {
     Blank("ПОГАСИТЬ?", onCancel) {
-        Body(listOf(account.issuer, account.name).filter { it.isNotEmpty() }.joinToString(" · "))
+        Body(account.label)
         Body("Билетъ будетъ удаленъ. Сначала отключите 2FA на сайтѣ или убѣдитесь, что есть другой способъ входа.")
         Answers {
             Stamp("отмѣна", onClick = onCancel)

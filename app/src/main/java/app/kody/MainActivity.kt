@@ -4,17 +4,16 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
-import android.provider.DocumentsContract
 import android.view.WindowManager
-import androidx.compose.runtime.SideEffect
-import androidx.compose.ui.graphics.toArgb
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.toArgb
 import app.kody.ui.App
 import app.kody.ui.Looks
 import com.journeyapps.barcodescanner.ScanContract
@@ -25,17 +24,17 @@ class MainActivity : ComponentActivity() {
     private lateinit var state: AppState
     private var stoppedAt: Long? = null
 
-    /** File chosen for backup or restore, waiting for its password. */
-    private var backupTarget by mutableStateOf<Pair<Uri, Boolean>?>(null)
+    private var backupTarget by mutableStateOf<BackupTarget?>(null)
+    private val files by lazy { BackupFiles(contentResolver) }
 
     private val scanner = registerForActivityResult(ScanContract()) { result ->
         result.contents?.let(state::offer)
     }
     private val exporter = registerForActivityResult(CreateDocument("application/octet-stream")) { uri ->
-        uri?.let { backupTarget = it to true }
+        uri?.let { backupTarget = BackupTarget(it, export = true) }
     }
     private val importer = registerForActivityResult(OpenDocument()) { uri ->
-        uri?.let { backupTarget = it to false }
+        uri?.let { backupTarget = BackupTarget(it, export = false) }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -101,46 +100,35 @@ class MainActivity : ComponentActivity() {
         )
     }
 
-    /** The file picker has already created the export file, so an abandoned one is removed. */
-    private fun discard(uri: Uri) {
-        runCatching { DocumentsContract.deleteDocument(contentResolver, uri) }
-    }
-
     private fun cancelBackup() {
-        backupTarget?.let { (uri, export) -> if (export) discard(uri) }
+        backupTarget?.let { if (it.export) files.discard(it.uri) }
         backupTarget = null
     }
 
     private fun runBackup(password: String) {
-        val (uri, export) = backupTarget ?: return
+        val target = backupTarget ?: return
         backupTarget = null
         val accounts = state.accounts
         state.message = "Подождите…"
-        // Key derivation is deliberately slow, so it stays off the main thread.
         thread {
-            val result = runCatching {
-                if (export) {
-                    val data = Backup.seal(AccountJson.encode(accounts), password)
-                    contentResolver.openOutputStream(uri, "wt")!!.use { it.write(data) }
-                    null
-                } else {
-                    val data = contentResolver.openInputStream(uri)!!.use { it.readBytes() }
-                    AccountJson.decode(Backup.open(data, password)).onEach(Totp::validate)
-                }
-            }
-            runOnUiThread {
-                result
-                    .onSuccess { restored ->
-                        if (restored == null) state.backedUp()
-                        state.message = if (restored == null) "Бэкапъ сохраненъ" else null
-                        restored?.let { state.pending = Import(it, 0) }
-                    }
-                    .onFailure {
-                        if (export) discard(uri)
-                        state.message =
-                            if (export) "Не удалось сохранить бэкапъ" else "Невѣрный пароль или это не бэкапъ"
-                    }
-            }
+            if (target.export) save(target.uri, accounts, password) else restore(target.uri, password)
+        }
+    }
+
+    private fun save(uri: Uri, accounts: List<Account>, password: String) {
+        val result = runCatching { files.write(uri, accounts, password) }
+        if (result.isFailure) files.discard(uri)
+        runOnUiThread {
+            if (result.isSuccess) state.backedUp()
+            state.message = if (result.isSuccess) "Бэкапъ сохраненъ" else "Не удалось сохранить бэкапъ"
+        }
+    }
+
+    private fun restore(uri: Uri, password: String) {
+        val result = runCatching { files.read(uri, password) }
+        runOnUiThread {
+            state.message = if (result.isSuccess) null else "Невѣрный пароль или это не бэкапъ"
+            result.onSuccess { state.pending = Import(it, 0) }
         }
     }
 

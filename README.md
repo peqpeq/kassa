@@ -43,6 +43,12 @@ Updates must be signed with the same key, so keep a copy of it.
 
 The debug build installs next to the real one as `app.kody.demo`, with its own empty vault and screenshots allowed.
 
+## Layout
+
+`app/src/main/java/app/kody` holds the logic (codes, links, encrypted storage, backup, clipboard),
+`ui/` the Compose screens. The package and application id keep the first working name, `kody`,
+so that updates keep the stored codes.
+
 ## Credits
 
 Fonts: [Old Standard TT](licenses/OFL-OldStandard.txt) and [Oswald](licenses/OFL-Oswald.txt) (SIL OFL).

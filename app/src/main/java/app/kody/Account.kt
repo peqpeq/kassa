@@ -8,7 +8,13 @@ data class Account(
     val algorithm: String = "SHA1",
     val digits: Int = 6,
     val period: Int = 30,
-)
+) {
+    /** The service, or the account name when the service is unknown. */
+    val title get() = issuer.ifEmpty { name }
+
+    /** Service and account together, for lists and confirmations. */
+    val label get() = listOf(issuer, name).filter { it.isNotEmpty() }.joinToString(" · ")
+}
 
 /** A copy with the item at [from] moved to [to]; both are kept inside the list. */
 fun <T> List<T>.moved(from: Int, to: Int): List<T> {

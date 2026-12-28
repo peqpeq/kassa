@@ -43,6 +43,7 @@ val Gold get() = Looks.current.gold
 val Paper get() = Looks.current.paper
 val Ink get() = Looks.current.ink
 val Seal = Color(0xFF7A1F1F)
+val Approve = Color(0xFF27500A)
 
 @Composable
 fun KassaTheme(content: @Composable () -> Unit) {

@@ -141,10 +141,6 @@ location of your Java installation."
     fi
 fi
 
-WRAPPER_JAR="$APP_HOME/gradle/wrapper/gradle-wrapper.jar"
-"$JAVACMD" "$APP_HOME/gradle/wrapper/WrapperDownloader.java" "$WRAPPER_JAR" ||
-    die "ERROR: Could not verify or restore the Gradle wrapper JAR."
-
 # Increase the maximum file descriptors if we can.
 if ! "$cygwin" && ! "$darwin" && ! "$nonstop" ; then
     case $MAX_FD in #(
