@@ -1,10 +1,9 @@
 package app.kody.ui
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,6 +38,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
@@ -48,7 +48,6 @@ import app.kody.Totp
 private val StubWidth = 40.dp
 
 /** [now] is in milliseconds, so that the ring moves smoothly. */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun Ticket(
     account: Account,
@@ -57,7 +56,7 @@ fun Ticket(
     torn: Boolean,
     onTorn: () -> Unit,
     onClick: (String) -> Unit,
-    onLongClick: () -> Unit,
+    gesture: Modifier,
 ) {
     val tear = remember { Animatable(0f) }
     LaunchedEffect(torn) {
@@ -76,10 +75,9 @@ fun Ticket(
 
     Box {
         if (tear.value == 0f) {
-            Face(account, now, hole, Modifier.combinedClickable(
-                onClick = { onClick(Totp.code(account, now / 1000)) },
-                onLongClick = onLongClick,
-            ))
+            // The gesture comes last, so that it sees the release first and can swallow it.
+            val time by rememberUpdatedState(now)
+            Face(account, now, hole, Modifier.clickable { onClick(Totp.code(account, time / 1000)) }.then(gesture))
         } else {
             // The ticket comes apart along the perforation and both pieces fall.
             val t = tear.value

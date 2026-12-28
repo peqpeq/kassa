@@ -17,6 +17,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.zIndex
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -75,10 +79,14 @@ fun CodeList(state: AppState, onScan: () -> Unit, onExport: () -> Unit, onImport
         }
         Ornament(Gold, Modifier.padding(vertical = 8.dp))
 
-        val shown = state.accounts.filter {
+        val listState = rememberLazyListState()
+        val reorder = rememberReorder(listState)
+        val slop = LocalViewConfiguration.current.touchSlop
+        val shown = (reorder.draft ?: state.accounts).filter {
             it.issuer.contains(search, true) || it.name.contains(search, true)
         }
         LazyColumn(
+            state = listState,
             modifier = Modifier.weight(1f).fillMaxWidth(),
             contentPadding = PaddingValues(vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -95,7 +103,17 @@ fun CodeList(state: AppState, onScan: () -> Unit, onExport: () -> Unit, onImport
                 Reminder(onExport)
             }
             items(shown, key = { it.toString() }) { account ->
-                Ticket(
+                val place = if (reorder.lifted == account) {
+                    Modifier.zIndex(1f).graphicsLayer {
+                        translationY = reorder.shift
+                        scaleX = 1.04f
+                        scaleY = 1.04f
+                        shadowElevation = 12.dp.toPx()
+                    }
+                } else {
+                    Modifier.animateItem()
+                }
+                Box(place) { Ticket(
                     account,
                     now,
                     punched = punched?.let { it.first == account && now < it.second } == true,
@@ -106,11 +124,16 @@ fun CodeList(state: AppState, onScan: () -> Unit, onExport: () -> Unit, onImport
                         view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
                         punched = account to now + Clipboard.LIFETIME_MS
                     },
-                    onLongClick = {
-                        view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                        actions = account
-                    },
-                )
+                    gesture = reorder.gesture(
+                        account,
+                        // A search shows only part of the list, so it cannot be rearranged then.
+                        accounts = { if (search.isEmpty()) state.accounts else emptyList() },
+                        slop = slop,
+                        onLift = { view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) },
+                        onHold = { actions = it },
+                        onDrop = { if (it.isNotEmpty()) state.reorder(it) },
+                    ),
+                ) }
             }
         }
 
@@ -134,16 +157,8 @@ fun CodeList(state: AppState, onScan: () -> Unit, onExport: () -> Unit, onImport
     if (adding) ManualDialog(state) { adding = false }
 
     actions?.let { account ->
-        val index = state.accounts.indexOf(account)
         Blank(account.issuer.ifEmpty { account.name }.uppercase(), { actions = null }) {
             MenuLine("Исправить надпись") { actions = null; editing = account }
-            if (index > 0) {
-                MenuLine("Въ самый верхъ") { state.move(account, 0); actions = null }
-                MenuLine("Выше") { state.move(account, index - 1); actions = null }
-            }
-            if (index < state.accounts.lastIndex) {
-                MenuLine("Ниже") { state.move(account, index + 1); actions = null }
-            }
             MenuLine("Погасить билетъ") { actions = null; removing = account }
         }
     }

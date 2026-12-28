@@ -52,8 +52,8 @@ class AppState(private val vault: Vault, private val prefs: SharedPreferences) {
         if (old != new && update(accounts.map { if (it == old) new else it }.distinct())) markStale(true)
     }
 
-    fun move(account: Account, to: Int) {
-        update(accounts.moved(accounts.indexOf(account), to))
+    fun reorder(list: List<Account>) {
+        if (list != accounts) update(list)
     }
 
     fun remove(account: Account) {
