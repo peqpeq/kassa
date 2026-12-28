@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
+import android.provider.DocumentsContract
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -48,7 +49,7 @@ class MainActivity : ComponentActivity() {
                 onExport = { exporter.launch("kody-backup.bin") },
                 onImport = { importer.launch(arrayOf("*/*")) },
                 onPassword = ::runBackup,
-                onCancelBackup = { backupTarget = null },
+                onCancelBackup = ::cancelBackup,
             )
         }
         unlock()
@@ -90,6 +91,16 @@ class MainActivity : ComponentActivity() {
         )
     }
 
+    /** The file picker has already created the export file, so an abandoned one is removed. */
+    private fun discard(uri: Uri) {
+        runCatching { DocumentsContract.deleteDocument(contentResolver, uri) }
+    }
+
+    private fun cancelBackup() {
+        backupTarget?.let { (uri, export) -> if (export) discard(uri) }
+        backupTarget = null
+    }
+
     private fun runBackup(password: String) {
         val (uri, export) = backupTarget ?: return
         backupTarget = null
@@ -114,6 +125,7 @@ class MainActivity : ComponentActivity() {
                         restored?.let { state.pending = Import(it, 0) }
                     }
                     .onFailure {
+                        if (export) discard(uri)
                         state.message =
                             if (export) "Не удалось сохранить бэкап" else "Неверный пароль или это не бэкап"
                     }
